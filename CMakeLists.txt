@@ -3,4 +3,5 @@ project(autograd)
 
 set(CMAKE_CXX_STANDARD 23)
 
-add_executable(autograd main.cpp)
+add_subdirectory(v0)
+add_subdirectory(v1)
