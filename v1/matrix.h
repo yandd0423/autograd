@@ -1,0 +1,169 @@
+//
+// Created by JasonYan on 2026/12/20.
+//
+
+#ifndef AUTOGRAD_MATRIX_H
+#define AUTOGRAD_MATRIX_H
+
+#include <cassert>
+#include <vector>
+
+using dtype = float;
+
+bool approx_equal(const dtype x, const dtype y, const dtype abs_tol = 1e-4f, const dtype rel_tol = 1e-3f) {
+  const dtype diff = std::abs(x - y);
+  const dtype scale = std::max(std::abs(x), std::abs(y));
+  return diff <= std::max(abs_tol, rel_tol * scale);
+}
+
+class Matrix {
+  friend std::ostream &operator<<(std::ostream &os, const Matrix &m);
+
+  std::size_t rows_;
+  std::size_t cols_;
+  std::vector<dtype> data_;
+
+ public:
+  explicit Matrix(const std::size_t n = 0) : rows_{n}, cols_{n}, data_(rows_ * cols_) {}
+
+  explicit Matrix(const dtype e) : rows_{1}, cols_{1}, data_{e} {}
+
+  Matrix(const std::size_t rows, const std::size_t cols) : rows_{rows}, cols_{cols}, data_(rows_ * cols_) {}
+
+  Matrix(std::vector<dtype> &&data, const std::size_t rows, const std::size_t cols)
+      : rows_{rows}, cols_{cols}, data_{std::move(data)} {
+    assert(data_.size() == rows_ * cols_);
+  }
+
+  Matrix(std::vector<dtype> &&data, const std::size_t n) : rows_{n}, cols_{n}, data_{std::move(data)} {
+    assert(data_.size() == rows_ * cols_);
+  }
+
+  Matrix(const Matrix &) = default;
+  Matrix(Matrix &&) = default;
+  Matrix &operator=(const Matrix &) = default;
+  Matrix &operator=(Matrix &&) = default;
+
+  static Matrix Empty;
+
+  static Matrix Ones(std::size_t rows, std::size_t cols) { return {std::vector<dtype>(rows * cols, 1), rows, cols}; }
+
+  Matrix operator+(const Matrix &m) const {
+    assert(m.rows_ == rows_ && m.cols_ == cols_);
+    Matrix result(*this);
+    result += m;
+    return result;
+  }
+
+  Matrix operator-(const Matrix &m) const {
+    assert(m.rows_ == rows_ && m.cols_ == cols_);
+    Matrix result(*this);
+    result -= m;
+    return result;
+  }
+
+  Matrix operator-() const {
+    Matrix result(*this);
+    for (auto &v : result.data())
+      v = -v;
+    return result;
+  }
+
+  Matrix &operator+=(const Matrix &m) {
+    assert(m.rows_ == rows_ && m.cols_ == cols_);
+    for (std::size_t i = 0; i < data_.size(); ++i) {
+      data_[i] += m.data_[i];
+    }
+    return *this;
+  }
+
+  Matrix &operator-=(const Matrix &m) {
+    assert(m.rows_ == rows_ && m.cols_ == cols_);
+    for (std::size_t i = 0; i < data_.size(); ++i) {
+      data_[i] -= m.data_[i];
+    }
+    return *this;
+  }
+
+  Matrix operator*(const Matrix &m) const {
+    assert(cols_ == m.rows_);
+    Matrix result(rows_, m.cols_);
+    for (std::size_t row = 0; row < result.rows_; ++row) {
+      for (std::size_t col = 0; col < result.cols_; ++col) {
+        for (std::size_t k = 0; k < cols_; ++k)
+          result.data_[row * result.cols_ + col] += data_[row * cols_ + k] * m.data_[k * m.cols_ + col];
+      }
+    }
+    return result;
+  }
+
+  Matrix &operator*=(const dtype c) {
+    for (auto &v : data_)
+      v *= c;
+    return *this;
+  }
+
+  Matrix operator*(const dtype c) const {
+    Matrix result(*this);
+    result *= c;
+    return result;
+  }
+
+  bool operator==(const Matrix &m) const {
+    if (rows_ != m.rows_ || cols_ != m.cols_)
+      return false;
+
+    for (std::size_t i = 0; i < data_.size(); ++i) {
+      if (!approx_equal(data_[i], m.data_[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Matrix transpose() const {
+    Matrix result(cols_, rows_);
+    for (std::size_t r = 0; r < result.rows_; ++r)
+      for (std::size_t c = 0; c < result.cols_; ++c)
+        result.data_[r * result.cols_ + c] = data_[c * cols_ + r];
+    return result;
+  }
+
+  std::size_t rows() const { return rows_; }
+  std::size_t cols() const { return cols_; }
+
+  const std::vector<dtype> &data() const { return data_; }
+  std::vector<dtype> &data() { return data_; }
+
+  operator dtype() const {
+    assert(rows_ == 1 && cols_ == 1);
+    return data_[0];
+  }
+
+  bool empty() const { return data_.empty(); }
+
+  void clear() {
+    for (auto &v : data_)
+      v = 0;
+  }
+};
+
+Matrix operator*(const dtype c, const Matrix &m) {
+  Matrix result(m);
+  result *= c;
+  return result;
+}
+
+std::ostream &operator<<(std::ostream &os, const Matrix &m) {
+  for (std::size_t row = 0; row < m.rows_; ++row) {
+    for (std::size_t col = 0; col < m.cols_; ++col) {
+      os << m.data_[row * m.cols_ + col] << " ";
+    }
+    os << std::endl;
+  }
+  return os;
+}
+
+Matrix Matrix::Empty = Matrix();
+
+#endif  // AUTOGRAD_MATRIX_H
