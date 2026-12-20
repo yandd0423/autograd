@@ -6,6 +6,7 @@
 #define AUTOGRAD_MATRIX_H
 
 #include <cassert>
+#include <random>
 #include <vector>
 
 using dtype = float;
@@ -165,5 +166,37 @@ std::ostream &operator<<(std::ostream &os, const Matrix &m) {
 }
 
 Matrix Matrix::Empty = Matrix();
+
+inline Matrix ones(const std::size_t rows, const std::size_t cols) {
+  return {std::vector<dtype>(rows * cols, 1), rows, cols};
+}
+
+inline Matrix ones(const std::size_t n) { return {std::vector<dtype>(n * n, 1), n, n}; }
+
+inline Matrix ones_like(const Matrix &m) { return {std::vector<dtype>(m.rows() * m.cols(), 1), m.rows(), m.cols()}; }
+
+inline Matrix zeros(const std::size_t rows, const std::size_t cols) {
+  return {std::vector<dtype>(rows * cols, 0), rows, cols};
+}
+
+inline Matrix zeros(const std::size_t n) { return {std::vector<dtype>(n * n, 0), n, n}; }
+
+inline Matrix zeros_like(const Matrix &m) { return {std::vector<dtype>(m.rows() * m.cols(), 0), m.rows(), m.cols()}; }
+
+inline Matrix kaiming_uniform(const std::size_t rows, const std::size_t cols) {
+  std::mt19937 gen_(std::random_device{}());
+
+  const auto fan_in = rows;
+  // auto fan_out = shape[1];
+  auto gain = std::sqrt(2.0f);
+  auto bound = gain * std::sqrt(3.0f / static_cast<dtype>(fan_in));
+
+  std::uniform_real_distribution<dtype> distr(-bound, bound);
+
+  Matrix result(rows, cols);
+  for (auto &v : result.data())
+    v = distr(gen_);
+  return result;
+}
 
 #endif  // AUTOGRAD_MATRIX_H

@@ -1,0 +1,1 @@
+add_executable(iris iris.cpp)
