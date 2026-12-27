@@ -6,6 +6,8 @@
 #define AUTOGRAD_MATRIX_H
 
 #include <cassert>
+#include <cmath>
+#include <ostream>
 #include <random>
 #include <vector>
 
@@ -199,4 +201,33 @@ inline Matrix kaiming_uniform(const std::size_t rows, const std::size_t cols) {
   return result;
 }
 
+// _________________________________ init _________________________________ //
+
+Matrix init_weights_he(std::size_t in_dim, std::size_t out_dim, unsigned int seed = 42) {
+  std::mt19937 rng(seed);
+  const dtype stddev = std::sqrt(2.0f / static_cast<dtype>(in_dim));
+  std::normal_distribution<dtype> dist(0.0f, stddev);
+
+  Matrix w(in_dim, out_dim);
+  for (auto &v : w.data()) {
+    v = dist(rng);
+  }
+  return w;
+}
+
+Matrix init_weights_xavier(std::size_t in_dim, std::size_t out_dim, unsigned int seed = 42) {
+  std::mt19937 rng(seed);
+  const dtype stddev = std::sqrt(2.0f / static_cast<dtype>(in_dim + out_dim));
+  std::normal_distribution<dtype> dist(0.0f, stddev);
+
+  Matrix w(in_dim, out_dim);
+  for (auto &v : w.data()) {
+    v = dist(rng);
+  }
+  return w;
+}
+
+Matrix init_bias_zeros(std::size_t out_dim) { return Matrix(1, out_dim); }
+
+// _______________________________ init end _______________________________ //
 #endif  // AUTOGRAD_MATRIX_H

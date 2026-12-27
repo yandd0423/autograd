@@ -304,6 +304,8 @@ class Broadcast final : public Operator {
 
 OpPtr input(Matrix &&m) { return std::make_shared<Input>(std::move(m)); }
 
+OpPtr input(const Matrix &m) { return std::make_shared<Input>(m); }
+
 OpPtr relu(const OpPtr &x) {
   assert(x != nullptr);
   return std::make_shared<ReLU>(x);

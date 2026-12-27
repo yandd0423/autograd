@@ -3,6 +3,7 @@
 //
 
 #include "autograd.h"
+#include "optimizer.h"
 
 dtype max_abs_diff(const Matrix &a, const Matrix &b) {
   assert(a.rows() == b.rows() && a.cols() == b.cols());
@@ -138,12 +139,6 @@ void check_matmul_relu_ce_grad() {
 }
 
 // ____________________________________ SGD Train Loop ___________________________________ //
-
-void sgd_step(const std::shared_ptr<Input> &param, const dtype lr) {
-  // param <- param - lr * grad
-  const Matrix updated = param->value() - lr * param->grad();
-  param->set_value(updated);
-}
 
 void train_two_layer_mlp_test() {
   const std::size_t N = 6;
