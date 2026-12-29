@@ -31,7 +31,8 @@ class Matrix {
 
   explicit Matrix(const dtype e) : rows_{1}, cols_{1}, data_{e} {}
 
-  Matrix(const std::size_t rows, const std::size_t cols) : rows_{rows}, cols_{cols}, data_(rows_ * cols_) {}
+  Matrix(const std::size_t rows, const std::size_t cols, const dtype default_value = 0)
+      : rows_{rows}, cols_{cols}, data_(rows_ * cols_, default_value) {}
 
   Matrix(std::vector<dtype> &&data, const std::size_t rows, const std::size_t cols)
       : rows_{rows}, cols_{cols}, data_{std::move(data)} {
@@ -50,6 +51,10 @@ class Matrix {
   static Matrix Empty;
 
   static Matrix Ones(std::size_t rows, std::size_t cols) { return {std::vector<dtype>(rows * cols, 1), rows, cols}; }
+
+  dtype operator[](const std::size_t row, const std::size_t col) const { return data_[row * cols_ + col]; }
+
+  dtype &operator[](const std::size_t row, const std::size_t col) { return data_[row * cols_ + col]; }
 
   Matrix operator+(const Matrix &m) const {
     assert(m.rows_ == rows_ && m.cols_ == cols_);

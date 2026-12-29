@@ -5,6 +5,7 @@
 #ifndef AUTOGRAD_OPERATOR_H
 #define AUTOGRAD_OPERATOR_H
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <memory>
@@ -300,6 +301,76 @@ class Broadcast final : public Operator {
   }
 };
 
+class MaxPool2D final : public Operator {
+  std::size_t kernel_size_;
+  std::size_t stride_;
+  std::size_t in_rows_ = 0;
+  std::size_t in_cols_ = 0;
+  std::size_t out_rows_ = 0;
+  std::size_t out_cols_ = 0;
+  std::vector<std::pair<std::size_t, std::size_t>> max_positions_;
+
+ public:
+  MaxPool2D(const OpPtr &x, std::size_t kernel_size, std::size_t stride)
+      : Operator({x}), kernel_size_(kernel_size), stride_(stride) {
+    assert(kernel_size_ > 0 && stride_ > 0);
+  }
+
+  explicit MaxPool2D(const OpPtr &x, std::size_t kernel_size) : MaxPool2D(x, kernel_size, kernel_size) {}
+
+  Matrix compute() override {
+    const auto &X = inputs[0]->value();
+    in_rows_ = X.rows();
+    in_cols_ = X.cols();
+    assert(in_rows_ >= kernel_size_ && in_cols_ >= kernel_size_);
+
+    out_rows_ = (in_rows_ - kernel_size_) / stride_ + 1;
+    out_cols_ = (in_cols_ - kernel_size_) / stride_ + 1;
+
+    Matrix out(out_rows_, out_cols_);
+    max_positions_.resize(out_rows_ * out_cols_);
+
+    for (std::size_t i = 0; i < out_rows_; ++i) {
+      for (std::size_t j = 0; j < out_cols_; ++j) {
+        const std::size_t base_r = i * stride_;
+        const std::size_t base_c = j * stride_;
+        std::size_t best_r = base_r;
+        std::size_t best_c = base_c;
+        dtype max_val = X[base_r, base_c];
+
+        for (std::size_t r = 0; r < kernel_size_; ++r) {
+          for (std::size_t c = 0; c < kernel_size_; ++c) {
+            const std::size_t cur_r = base_r + r;
+            const std::size_t cur_c = base_c + c;
+            const dtype v = X[cur_r, cur_c];
+            if (v > max_val) {
+              max_val = v;
+              best_r = cur_r;
+              best_c = cur_c;
+            }
+          }
+        }
+
+        out[i, j] = max_val;
+        max_positions_[i * out_cols_ + j] = {best_r, best_c};
+      }
+    }
+    return out;
+  }
+
+  std::vector<Matrix> gradient(const Matrix &out_grad) override {
+    assert(out_grad.rows() == out_rows_ && out_grad.cols() == out_cols_);
+    Matrix in_grad(in_rows_, in_cols_);
+    for (std::size_t i = 0; i < out_rows_; ++i) {
+      for (std::size_t j = 0; j < out_cols_; ++j) {
+        const auto [r, c] = max_positions_[i * out_cols_ + j];
+        in_grad[r, c] += out_grad[i, j];
+      }
+    }
+    return {in_grad};
+  }
+};
+
 // ___________________________________ Operator Factory ___________________________________ //
 
 OpPtr input(Matrix &&m) { return std::make_shared<Input>(std::move(m)); }
@@ -335,6 +406,13 @@ OpPtr broadcast(const OpPtr &x, const OpPtr &shape_ref) {
   assert(x != nullptr && shape_ref != nullptr);
   return std::make_shared<Broadcast>(x, shape_ref);
 }
+
+OpPtr max_pool2d(const OpPtr &x, const std::size_t kernel_size, const std::size_t stride) {
+  assert(x != nullptr);
+  return std::make_shared<MaxPool2D>(x, kernel_size, stride);
+}
+
+// ___________________________________ Layer ___________________________________ //
 
 struct Linear {
   std::shared_ptr<Input> W;
